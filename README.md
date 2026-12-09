@@ -5,8 +5,8 @@
 A travel-oriented web app (PWA) that maps entries of the *Annals of the Joseon Dynasty* (Taejo–Cheoljong, 1392–1863) to historical counties. Pick a county to see what happened there, in order, with links to the original entries on the National Institute of Korean History site.
 
 **▶ 데모 · Demo: https://buildwithluan.github.io/sillok-atlas/**
-데모는 형식만 같은 **목업 데이터**로 동작합니다(실제 사건 DB는 아직 공개하지 않음).
-The demo runs on **mock data** with the same format; the real event database is not published yet.
+고을 351곳, 발생 사건 33,003건의 실제 데이터로 동작합니다.
+Runs on the real data: 351 counties, 33,003 events.
 
 ![지도 · Map](web/test-shots/desktop-map.png)
 
@@ -26,6 +26,10 @@ The demo runs on **mock data** with the same format; the real event database is 
 - `web/` — Vite + TypeScript + MapLibre 웹앱, 정적 페이지 생성, Playwright 시험
   Vite + TypeScript + MapLibre app, static page generator, Playwright tests
 - `docs/data-contract.md` — 파이프라인 → 웹앱 데이터 형식 · Data format between pipeline and app
+
+## 데이터베이스 · Database
+`db/`에 사건 DB(`events.jsonl.gz`, 87,168건)와 고을 사전(`gazetteer.json`)이 있습니다. 형식은 [db/README.md](db/README.md), 라이선스는 CC BY-NC 4.0입니다.
+`db/` holds the event database (`events.jsonl.gz`, 87,168 entries) and the county gazetteer (`gazetteer.json`). See [db/README.md](db/README.md); licensed CC BY-NC 4.0.
 
 ## 빠르게 실행 · Quick start
 ```sh
@@ -86,5 +90,6 @@ npm run e2e           # Playwright(외부 요청 0건 검사 포함, playwright 
 | 지도 엔진 · Map engine: MapLibre GL JS | BSD-3-Clause |
 
 ## 라이선스 · License
-코드는 MIT 라이선스입니다. 원자료의 권리와 조건은 각 제공처를 따릅니다.
-Code is MIT-licensed. Source data remain subject to their providers' terms.
+- 코드: MIT · Code: MIT
+- DB(`db/`): CC BY-NC 4.0 — 상업적 이용은 이슈로 문의 · for commercial use, open an issue
+- 원자료의 권리와 조건은 각 제공처를 따릅니다 · Source data remain subject to their providers' terms

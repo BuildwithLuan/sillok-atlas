@@ -1,0 +1,18 @@
+Sillok Atlas Database (db/events.jsonl.gz, db/gazetteer.json)
+Copyright (c) 2026 BuildwithLuan
+
+This database is licensed under the Creative Commons Attribution-NonCommercial 4.0
+International License (CC BY-NC 4.0): https://creativecommons.org/licenses/by-nc/4.0/
+
+이 데이터베이스는 크리에이티브 커먼즈 저작자표시-비영리 4.0 국제 라이선스(CC BY-NC 4.0)를 따릅니다.
+상업적 이용은 저장소 이슈로 문의해 주세요. For commercial use, please open an issue.
+
+Attribution / 출처 표시 예:
+  "Sillok Atlas DB (BuildwithLuan), CC BY-NC 4.0; source text: 국사편찬위원회 조선왕조실록 (KOGL Type 1)"
+
+The underlying Annals XML (article IDs, dates, Korean titles) is provided by the National
+Institute of Korean History under KOGL Type 1 and remains available under those terms.
+Coordinates partly derive from Wikidata (CC0). The license above applies to the
+compilation, county assignments, roles, confidence values and gazetteer added in this project.
+원자료(기사 번호·날짜·한국어 제목)는 국사편찬위원회 공공누리 제1유형을 따르며, 위 라이선스는
+이 프로젝트가 더한 편집·고을 배정·역할·신뢰도·고을 사전에 적용됩니다.
