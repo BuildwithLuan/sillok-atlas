@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const ORIGIN = (process.env.SITE_ORIGIN || 'http://localhost').replace(/\/$/, '');
+const B = (process.env.BASE_PATH || '/').replace(/\/?$/, '/'); // GitHub Pages 등 하위 경로 배포
 const COUNTY_LIST_MAX = 300;
 const SITEMAP_MAX = 50000;
 const read = (p) => JSON.parse(readFileSync(join(dist, 'data', p), 'utf8'));
@@ -24,8 +25,8 @@ function page({ title, desc, path, body, ld }) {
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${ORIGIN}${path}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="article"><meta property="og:url" content="${ORIGIN}${path}">
-<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/page.css">
+<link rel="icon" href="${B}icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="${B}page.css">
 <script type="application/ld+json">${json(ld)}</script>
 </head><body><main>${body}</main></body></html>`;
 }
@@ -39,7 +40,7 @@ const write = (rel, html) => {
 const when = (e) => `${esc(e.date)}${e.leap ? ' 閏' : ''}${e.solar ? ` · 양력 ${esc(e.solar)}` : ''} · ${esc(e.king)} ${e.reign_year}년 · ${esc(e.category)}${e.confidence < 0.6 ? ' · 추정' : ''}`;
 const summary = (e) => (e.summary ? `<p>${esc(e.summary)}</p>` : '');
 const evItem = (e) =>
-  `<li><div class="m">${when(e)}</div><div><b><a href="/event/${esc(e.id)}/">${esc(e.title)}</a></b></div>${summary(e)}</li>`;
+  `<li><div class="m">${when(e)}</div><div><b><a href="${B}event/${esc(e.id)}/">${esc(e.title)}</a></b></div>${summary(e)}</li>`;
 
 const { counties } = read('counties.json');
 const urls = [`${ORIGIN}/`];
@@ -66,7 +67,7 @@ for (const c of counties) {
       path,
       ld: { '@context': 'https://schema.org', '@type': 'Place', name: c.name, alternateName: c.hanja, description: desc, geo: { '@type': 'GeoCoordinates', latitude: c.lat, longitude: c.lon } },
       body: `<h1>${esc(c.name)} <small>${esc(c.hanja)}</small></h1><div class="sub">${esc(c.province)} · ${esc(c.modern)}</div>
-<a class="go" href="/?c=${esc(c.id)}">지도</a>${occurred.length > shown.length ? `<div class="m">${occurred.length}건 중 ${shown.length}건</div>` : ''}<ol>${shown.map(evItem).join('') || '<li>없음</li>'}</ol>`,
+<a class="go" href="${B}?c=${esc(c.id)}">지도</a>${occurred.length > shown.length ? `<div class="m">${occurred.length}건 중 ${shown.length}건</div>` : ''}<ol>${shown.map(evItem).join('') || '<li>없음</li>'}</ol>`,
     }),
   );
   urls.push(`${ORIGIN}${path}`);
@@ -85,8 +86,8 @@ for (const { e, cs } of articles.values()) {
       desc,
       path,
       ld,
-      body: `<h1>${esc(e.title)}</h1><div class="sub">${when(e)} · ${cs.map((c) => `<a href="/goeul/${esc(c.id)}/">${esc(c.name)}</a>`).join(', ')}</div>
-${summary(e)}<p><a href="${esc(e.url)}" rel="noopener noreferrer">원문</a> · <a href="/?c=${esc(cs[0].id)}">지도</a></p>`,
+      body: `<h1>${esc(e.title)}</h1><div class="sub">${when(e)} · ${cs.map((c) => `<a href="${B}goeul/${esc(c.id)}/">${esc(c.name)}</a>`).join(', ')}</div>
+${summary(e)}<p><a href="${esc(e.url)}" rel="noopener noreferrer">원문</a> · <a href="${B}?c=${esc(cs[0].id)}">지도</a></p>`,
     }),
   );
   urls.push(`${ORIGIN}${path}`);
