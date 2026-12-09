@@ -1,0 +1,24 @@
+{
+  "name": "sillok-atlas-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "mock": "node scripts/make_mock.mjs",
+    "build": "tsc --noEmit && vite build",
+    "build:all": "npm run build && node scripts/gen_pages.mjs",
+    "pages": "node scripts/gen_pages.mjs",
+    "e2e": "node scripts/e2e.cjs",
+    "perf": "node scripts/perf.cjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4173"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.21.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

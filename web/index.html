@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#d8cfb4">
+<meta name="description" content="고을을 고르면 조선왕조실록에 기록된 사건을 연도 순으로 보여 주는 지도">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<title>실록지도</title>
+</head>
+<body>
+<div id="app">
+  <div id="map"></div>
+  <header id="top">
+    <div id="searchbox">
+      <input id="q" type="search" placeholder="검색" aria-label="고을 검색" autocomplete="off" enterkeyhint="search">
+      <ul id="sug" hidden></ul>
+    </div>
+    <button id="btn-today" type="button" title="오늘 날짜의 실록">오늘</button>
+    <button id="btn-rel" type="button" aria-pressed="false" title="보고·언급 기사까지 표시">관련</button>
+  </header>
+  <section id="panel" hidden>
+    <button id="grip" type="button" aria-label="펼치기"></button>
+    <button id="close" type="button" aria-label="닫기">닫기</button>
+    <div id="panel-body"></div>
+  </section>
+  <footer id="bar">
+    <div id="era"></div>
+    <div id="years">
+      <button id="play" type="button">재생</button>
+      <div id="range">
+        <input id="y1" type="range" aria-label="시작 연도">
+        <input id="y2" type="range" aria-label="끝 연도">
+      </div>
+      <output id="yl"></output>
+    </div>
+    <div id="cats"></div>
+  </footer>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
