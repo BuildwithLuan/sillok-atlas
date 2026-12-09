@@ -2,6 +2,7 @@ const { chromium } = require('playwright')  // 전역 설치면 NODE_PATH로 찾
 const { execSync, spawn } = require('node:child_process');
 const R = 'http://127.0.0.1:4173';
 const G = 'http://127.0.0.1:4174';
+const TILES = /^https:\/\/tiles\.openfreemap\.org\//; // 배경지도(OpenFreeMap)
 const LAUNCH = { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
 const servers = [];
 
@@ -26,7 +27,7 @@ async function run(name, ctxOpts) {
   const ext = [];
   page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
   page.on('pageerror', (e) => errs.push(String(e)));
-  page.on('request', (r) => { const u = r.url(); if (!/^(http:\/\/(127\.0\.0\.1|localhost):4173|data:|blob:)/.test(u)) ext.push(u); });
+  page.on('request', (r) => { const u = r.url(); if (!/^(http:\/\/(127\.0\.0\.1|localhost):4173|data:|blob:)/.test(u) && !(TILES.test(u) && r.method() === 'GET')) ext.push(u); });
   await page.goto(R, { waitUntil: 'load' });
   await page.waitForSelector('html[data-ready]', { state: 'attached' });
   await page.waitForTimeout(1500);
@@ -89,7 +90,7 @@ async function run(name, ctxOpts) {
   await page.screenshot({ path: `test-shots/${name}-zoom.png` });
 
   const p2 = await ctx.newPage();
-  p2.on('request', (r) => { const u = r.url(); if (!/^(http:\/\/127\.0\.0\.1:4173|data:)/.test(u)) ext.push(u); });
+  p2.on('request', (r) => { const u = r.url(); if (!/^(http:\/\/127\.0\.0\.1:4173|data:|blob:)/.test(u) && !(TILES.test(u) && r.method() === 'GET')) ext.push(u); });
   await p2.goto(`${R}/goeul/c-hoedeok/`);
   ok(`${name} 정적 고을 페이지`, (await p2.title()).includes('회덕현') && (await p2.locator('li').count()) > 0 && (await p2.locator('script[type="application/ld+json"]').count()) === 1);
   const evLink = await p2.getAttribute('ol a', 'href');
@@ -101,7 +102,7 @@ async function run(name, ctxOpts) {
   await p2.waitForSelector('.ph h2');
   ok(`${name} 정적→앱 딥링크`, (await p2.textContent('.ph h2')) === '회덕현');
 
-  ok(`${name} 외부 요청 0`, ext.length === 0, ext.join(' '));
+  ok(`${name} 외부 요청은 지도 타일(GET)만`, ext.length === 0, ext.join(' '));
   await b.close();
 }
 async function offline() {
@@ -134,6 +135,8 @@ async function geo() {
   await page.goto(G, { waitUntil: 'load' });
   await page.waitForSelector('html[data-ready]', { state: 'attached' });
   ok('위치 켬 버튼 있음', (await page.locator('#btn-loc').count()) === 1);
+  await page.waitForTimeout(3000);
+  const tilesBefore = reqs.filter((r) => TILES.test(r.u)).length;
   await page.click('#btn-loc');
   await page.waitForSelector('.ph h2');
   ok('내 위치→회덕', (await page.textContent('.ph h2')) === '회덕현');
@@ -145,8 +148,9 @@ async function geo() {
     cache: (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => r.url)))).flat().join(' '),
     idb: ((await indexedDB.databases()) ?? []).filter((d) => !d.name.startsWith('workbox')).length,
   }));
-  const bad = reqs.filter((r) => !r.u.startsWith(G) && !r.u.startsWith('data:') && !r.u.startsWith('blob:'));
-  ok('위치 외부 요청 0', bad.length === 0, bad.map((r) => r.u).join(' '));
+  const bad = reqs.filter((r) => !r.u.startsWith(G) && !r.u.startsWith('data:') && !r.u.startsWith('blob:') && !TILES.test(r.u));
+  ok('위치 외부 요청은 지도 타일만', bad.length === 0, bad.map((r) => r.u).join(' '));
+  ok('위치 후 지도 요청 0', reqs.filter((r) => TILES.test(r.u)).length === tilesBefore, `${tilesBefore}->${reqs.filter((r) => TILES.test(r.u)).length}`);
   ok('위치 비GET·좌표 전송 0', reqs.every((r) => r.m === 'GET' && !coord.test(r.u) && !coord.test(r.d)));
   ok('위치 저장 0', !coord.test(store.ls + store.ss + store.cache) && store.idb === 0, `ls=${store.ls}`);
   await b.close();

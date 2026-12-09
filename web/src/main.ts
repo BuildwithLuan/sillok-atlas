@@ -3,6 +3,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { ADS_ENABLED, GEOLOCATION_ENABLED, YEAR_MAX, YEAR_MIN } from './config';
 import { loadCounties, loadCounts, loadEvents, loadSearch, loadStats, loadToday } from './data';
 import { createMap, type AtlasMap } from './map';
+import type { Theme } from './basemap';
 import { AdSlot, AffiliateLayer } from './monetize';
 import { CATEGORIES, CAT_COLOR, type Category, type Counts, type County, type King, type Province, type SearchItem, type SillokEvent } from './types';
 
@@ -156,7 +157,8 @@ function stopPlay() {
   if (!timer) return;
   clearInterval(timer);
   timer = 0;
-  $('play').textContent = '재생';
+  $('play').textContent = '▶';
+  $('play').setAttribute('aria-label', '재생');
 }
 function togglePlay() {
   if (timer) return stopPlay();
@@ -165,7 +167,8 @@ function togglePlay() {
     state.y1 = YEAR_MIN;
     state.y2 = YEAR_MIN + width;
   }
-  $('play').textContent = '정지';
+  $('play').textContent = '❚❚';
+  $('play').setAttribute('aria-label', '정지');
   timer = window.setInterval(() => {
     if (state.y2 >= YEAR_MAX) return stopPlay();
     state.y1 += 2;
@@ -280,7 +283,7 @@ const todayMd = () => {
 function setView(v: typeof state.view) {
   state.view = v;
   shown = PAGE;
-  $('panel').classList.remove('tall');
+  $('panel').classList.remove('tall', 'peek');
   renderPanel();
   $('panel-body').scrollTop = 0;
   const q = new URLSearchParams();
@@ -288,14 +291,15 @@ function setView(v: typeof state.view) {
   history.replaceState(null, '', q.size ? `?${q}` : location.pathname);
 }
 
-async function selectCounty(id: string) {
+// fly=false: 지도를 움직이지 않는다(내 위치로 고를 때 지도 서버에 지역이 드러나지 않게)
+async function selectCounty(id: string, fly = true) {
   const c = countyById.get(id);
   if (!c) return;
   stopPlay();
   if (!loaded.has(id)) loaded.set(id, await loadEvents('county', id));
   atlas.select(id);
   setView({ kind: 'county', id });
-  atlas.fly(c.lat, c.lon);
+  if (fly) atlas.fly(c.lat, c.lon);
 }
 
 async function selectProvince(id: string) {
@@ -360,7 +364,47 @@ function setupSearch() {
   });
 }
 
+// 지도 색: 옛 지도(사용자 선택) > 기기 다크 모드 > 밝은 지도
+const STYLE_KEY = 'sillok-map-style';
+const dark = matchMedia('(prefers-color-scheme: dark)');
+const oldMap = () => localStorage.getItem(STYLE_KEY) === 'old';
+const theme = (): Theme => (oldMap() ? 'old' : dark.matches ? 'dark' : 'light');
+const THEME_COLOR: Record<Theme, string> = { light: '#f4f3ef', dark: '#1c1c1e', old: '#efe4c6' };
+function paintTheme() {
+  const t = theme();
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[t]);
+  atlas?.setTheme(t);
+}
+
+// 시트 3단: 접힘(peek)·보통·펼침(tall). 손잡이를 끌거나 누른다
+function setupSheet() {
+  const panel = $('panel');
+  const grip = $('grip');
+  const stages = ['peek', '', 'tall'];
+  const stage = () => (panel.classList.contains('tall') ? 2 : panel.classList.contains('peek') ? 0 : 1);
+  const go = (i: number) => {
+    panel.classList.remove('tall', 'peek');
+    if (stages[i]) panel.classList.add(stages[i]);
+    grip.setAttribute('aria-label', i === 2 ? '줄이기' : '펼치기');
+  };
+  let y0: number | null = null;
+  grip.addEventListener('pointerdown', (e) => {
+    y0 = e.clientY;
+    grip.setPointerCapture(e.pointerId);
+  });
+  grip.addEventListener('pointerup', (e) => {
+    if (y0 === null) return;
+    const dy = e.clientY - y0;
+    y0 = null;
+    if (dy < -30) go(Math.min(2, stage() + 1));
+    else if (dy > 30) go(Math.max(0, stage() - 1));
+    else go(stage() === 1 ? 2 : 1);
+  });
+}
+
 async function init() {
+  paintTheme();
   const [cdata, stats, idx, cn] = await Promise.all([loadCounties(), loadStats(), loadSearch(), loadCounts()]);
   if (!cdata) {
     $('map').textContent = '데이터 없음';
@@ -376,7 +420,7 @@ async function init() {
   buildBar();
   syncSliders();
   setupSearch();
-  atlas = await createMap($('map'), counties, provinces);
+  atlas = await createMap($('map'), counties, provinces, theme());
   atlas.onSelect = selectCounty;
   atlas.onProvince = selectProvince;
   AffiliateLayer(atlas.map, $('app'));
@@ -394,18 +438,27 @@ async function init() {
     atlas.select(null);
     setView(null);
   });
-  $('grip').addEventListener('click', () => $('panel').classList.toggle('tall'));
+  setupSheet();
+  const styleBtn = $('btn-style');
+  styleBtn.setAttribute('aria-pressed', String(oldMap()));
+  styleBtn.addEventListener('click', () => {
+    localStorage.setItem(STYLE_KEY, oldMap() ? 'now' : 'old');
+    styleBtn.setAttribute('aria-pressed', String(oldMap()));
+    paintTheme();
+  });
+  dark.addEventListener('change', paintTheme);
 
   if (GEOLOCATION_ENABLED) {
     const { nearestCounty } = await import('./locate');
     const b = h('button', '', '내 위치') as HTMLButtonElement;
     b.id = 'btn-loc';
     b.type = 'button';
-    b.title = '위치는 이 기기에서만 쓰며 저장·전송하지 않음';
+    b.title = '위치는 이 기기에서만 쓰며 저장·전송하지 않음(지도도 옮기지 않음)';
     b.addEventListener('click', async () => {
       const c = await nearestCounty(counties);
-      if (c) selectCounty(c.id);
+      if (c) selectCounty(c.id, false);
     });
+    b.className = 'pill glass';
     $('top').appendChild(b);
   }
 

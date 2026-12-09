@@ -15,7 +15,7 @@ const json = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
 
 writeFileSync(
   join(dist, 'page.css'),
-  `body{margin:0;font:16px/1.6 'Noto Serif KR','Nanum Myeongjo','Malgun Gothic',serif;background:#f3ead2;color:#3a3326}main{max-width:720px;margin:0 auto;padding:20px 16px}a{color:#a8432f}h1{margin:0 0 4px}.sub{color:#6a604a;font-size:14px}ol{padding:0;list-style:none}li{padding:10px 0;border-top:1px solid #cdbf98}.m{font-size:12px;color:#6a604a}.go{display:inline-block;margin:12px 0;padding:6px 16px;border:1px solid #a8432f;border-radius:16px;text-decoration:none}`,
+  `:root{color-scheme:light dark;--bg:#fff;--ink:#1d1d1f;--mute:#6e6e73;--line:rgba(60,60,67,.13);--ac:#c2452d}@media(prefers-color-scheme:dark){:root{--bg:#1c1c1e;--ink:#f2f2f7;--mute:#a1a1a6;--line:rgba(255,255,255,.12);--ac:#ef6a4f}}body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard','Noto Sans KR','Malgun Gothic',sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}main{max-width:720px;margin:0 auto;padding:24px 18px}a{color:var(--ac);text-decoration:none}h1{margin:0 0 4px;letter-spacing:-.01em}.sub{color:var(--mute);font-size:14px}ol{padding:0;list-style:none}li{padding:12px 0;border-top:1px solid var(--line)}.m{font-size:12px;color:var(--mute)}.go{display:inline-block;margin:12px 0;padding:8px 18px;border-radius:18px;background:var(--ac);color:#fff;font-weight:600}`,
 );
 
 function page({ title, desc, path, body, ld }) {

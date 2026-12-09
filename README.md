@@ -13,12 +13,14 @@ Runs on the real data: 351 counties, 33,003 events.
 ## 기능 · Features
 | 한국어 | English |
 |---|---|
-| 고을 지도(치소 점 + 추정 반경) | County map (seat point + estimated radius) |
+| 고을 지도(치소 점 + 추정 반경), 현재 행정경계·강·도로·철도·산 이름을 함께 표시 | County map (seat point + estimated radius) over present-day boundaries, rivers, roads, railways and peaks |
+| 밝은·어두운(기기 설정)·옛 지도 스타일 | Light, dark (follows the device) and old-map styles |
 | 연도 범위·분류 필터, 고을 검색 | Year range and category filters, county search |
 | 오늘의 실록(양력 날짜 기준) | "On this day" entries (by solar date) |
 | 고을·사건별 정적 페이지, 원문 링크 | Static pages per county and event, links to the original text |
-| 오프라인 동작(PWA) | Works offline (PWA) |
-| 위치 기능은 기본 꺼짐(`VITE_GEO=1`로만 켜짐, 위치는 기기 안에서만 쓰고 저장·전송 안 함) | Location is off by default (`VITE_GEO=1` to enable; used on-device only, never stored or sent) |
+| 오프라인 동작(PWA, 본 지역 지도는 저장, 나머지는 기본 해안선 지도) | Works offline (PWA; viewed map areas are cached, elsewhere a built-in coastline map) |
+| 위치 기능은 기본 꺼짐(`VITE_GEO=1`로만 켜짐, 위치는 기기 안에서만 쓰고 저장·전송 안 함, 위치로 고를 땐 지도도 옮기지 않음) | Location is off by default (`VITE_GEO=1` to enable; used on-device only, never stored or sent; the map does not move when picking by location) |
+| 배경지도 타일은 OpenFreeMap에서 받습니다(보는 지도 범위가 그 서버에 전달됨) | Basemap tiles are loaded from OpenFreeMap (the viewed map area is visible to that server) |
 
 ## 구성 · Structure
 - `pipeline/` — 실록 원문 XML → 고을 사전 → 고을별 사건 DB → 웹 정적 데이터 (Python)
@@ -86,7 +88,9 @@ npm run e2e           # Playwright(외부 요청 0건 검사 포함, playwright 
 | 조선왕조실록 원문 XML, 국사편찬위원회 · Annals XML, National Institute of Korean History | 공공누리 제1유형(출처표시) · KOGL Type 1 (attribution) |
 | 국역문 · Korean translation | 싣지 않고 원문 누리집 링크만 · not included, linked only |
 | 고을 좌표 일부 · Some county coordinates: Wikidata | CC0 |
-| 지도 배경 · Basemap: Natural Earth | 퍼블릭 도메인 · Public domain |
+| 지도 배경 · Basemap: OpenStreetMap 기여자, OpenFreeMap 타일 · OpenStreetMap contributors via OpenFreeMap | ODbL(출처 표시) · ODbL (attribution) |
+| 오프라인 해안선·하천 · Offline coastline and rivers: Natural Earth | 퍼블릭 도메인 · Public domain |
+| 글꼴 · Font: Pretendard | OFL-1.1 |
 | 지도 엔진 · Map engine: MapLibre GL JS | BSD-3-Clause |
 
 ## 라이선스 · License

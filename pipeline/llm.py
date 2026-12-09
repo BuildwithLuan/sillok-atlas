@@ -1,6 +1,6 @@
 """구조화 출력 LLM 호출기. 백엔드: claude·codex·agy(구독 CLI), opencode(Zen 무료 모델, 익명 CLI), hasa·openrouter(HTTP).
 
-hasa·openrouter 키는 환경변수(HASA_API_KEY, OPENROUTER_API_KEY)로만 받는다. 코드·로그·명령행 인수에 넣지 않는다.
+hasa·openrouter·vercel 키는 환경변수(HASA_API_KEY, OPENROUTER_API_KEY, AI_GATEWAY_API_KEY)로만 받는다. 코드·로그·명령행 인수에 넣지 않는다.
 opencode는 이 프로젝트 전용 설정(data/interim/opencode, 도구 전부 거부·인증 없음)으로 돌고 이름이 -free로 끝나는 모델만 부른다.
 """
 import contextlib
@@ -21,7 +21,20 @@ OC_HOME = os.path.join(ROOT, "data/interim/opencode")
 HTTP = {
     "hasa": ("https://open.hasa.re.kr/v1/chat/completions", "HASA_API_KEY"),
     "openrouter": ("https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY"),
+    "vercel": ("https://ai-gateway.vercel.sh/v1/chat/completions", "AI_GATEWAY_API_KEY"),
 }
+_VERCEL_FREE = None
+
+
+def vercel_free():
+    """Vercel AI Gateway 공개 모델 목록에서 입력·출력 가격이 0원인 언어 모델."""
+    global _VERCEL_FREE
+    if _VERCEL_FREE is None:
+        with urllib.request.urlopen("https://ai-gateway.vercel.sh/v1/models", timeout=30) as r:
+            ms = json.loads(r.read())["data"]
+        _VERCEL_FREE = {m["id"] for m in ms if m.get("type") == "language"
+                        and (m.get("pricing") or {}).get("input") == "0" and (m.get("pricing") or {}).get("output") == "0"}
+    return _VERCEL_FREE
 
 
 # HASA는 동시 요청을 막는다(위반 시 경고 누적·차단). 프로세스 사이에도 한 번에 하나만 보낸다.
@@ -150,11 +163,16 @@ def call(backend, model, system, user, schema, effort=None, timeout=900):
             url, env = HTTP[backend]
             if backend == "openrouter" and not model.endswith(":free"):
                 raise LLMError("openrouter는 무료(:free) 모델만 쓴다")
+            if backend == "vercel" and model not in vercel_free():
+                raise LLMError("vercel은 0원 모델만 쓴다")
             if backend in BLOCKED:
                 raise LLMError(f"{backend} 보안 정책 경고를 받아 이 실행에서는 더 보내지 않음")
             key = os.environ.get(env)
             if not key:
                 raise LLMError(f"{env} 없음 (환경변수로 넣어 실행)")
+            if backend == "vercel":  # nemotron 등 일부는 response_format을 무시하므로 스키마를 글로도 준다
+                system = (system + "\n\n다음 JSON 스키마를 따르는 JSON 객체 하나만 출력한다. 다른 글은 쓰지 않는다.\n"
+                          + json.dumps(schema, ensure_ascii=False))
             body = {"model": model, "messages": [{"role": "system", "content": system},
                                                   {"role": "user", "content": user}],
                     "response_format": {"type": "json_schema",

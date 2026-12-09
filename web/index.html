@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#d8cfb4">
+<meta name="theme-color" content="#f4f3ef">
 <meta name="description" content="고을을 고르면 조선왕조실록에 기록된 사건을 연도 순으로 보여 주는 지도">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <title>실록지도</title>
@@ -13,21 +13,25 @@
   <div id="map"></div>
   <header id="top">
     <div id="searchbox">
-      <input id="q" type="search" placeholder="검색" aria-label="고을 검색" autocomplete="off" enterkeyhint="search">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.6 3.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="고을 검색" aria-label="고을 검색" autocomplete="off" enterkeyhint="search">
       <ul id="sug" hidden></ul>
     </div>
-    <button id="btn-today" type="button" title="오늘 날짜의 실록">오늘</button>
-    <button id="btn-rel" type="button" aria-pressed="false" title="보고·언급 기사까지 표시">관련</button>
+    <button id="btn-today" class="pill glass" type="button" title="오늘 날짜의 실록">오늘</button>
+    <button id="btn-rel" class="pill glass" type="button" aria-pressed="false" title="보고·언급 기사까지 표시">관련</button>
   </header>
+  <button id="btn-style" class="glass" type="button" aria-pressed="false" aria-label="옛 지도" title="옛 지도">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 2.5 6.4 10 10.3l7.5-3.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m2.5 10 7.5 3.9 7.5-3.9M2.5 13.6l7.5 3.9 7.5-3.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  </button>
   <section id="panel" hidden>
     <button id="grip" type="button" aria-label="펼치기"></button>
     <button id="close" type="button" aria-label="닫기">닫기</button>
     <div id="panel-body"></div>
   </section>
-  <footer id="bar">
+  <footer id="bar" class="glass">
     <div id="era"></div>
     <div id="years">
-      <button id="play" type="button">재생</button>
+      <button id="play" type="button" aria-label="재생">▶</button>
       <div id="range">
         <input id="y1" type="range" aria-label="시작 연도">
         <input id="y2" type="range" aria-label="끝 연도">

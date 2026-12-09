@@ -2,10 +2,13 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import type { County, Province } from './types';
+import { applyTheme, baseStyle, FONT_STACK, PALETTE, setOnline, TILE_HOST, type Theme } from './basemap';
 
 maplibregl.setWorkerUrl(workerUrl);
 
 const abs = (p: string) => new URL(import.meta.env.BASE_URL + 'basemap/' + p, location.href).href;
+
+const barH = () => document.getElementById('bar')?.offsetHeight ?? 120;
 
 function ring(c: County): number[][] {
   const dLat = c.radius_km / 111.32;
@@ -19,31 +22,21 @@ function ring(c: County): number[][] {
 export interface AtlasMap {
   map: maplibregl.Map;
   setCounts(counties: Map<string, number>, provinces: Map<string, number>, cap: number): void;
+  setTheme(t: Theme): void;
   select(id: string | null): void;
   fly(lat: number, lon: number): void;
   onSelect: (id: string) => void;
   onProvince: (id: string) => void;
 }
 
-export function createMap(el: HTMLElement, counties: County[], provinces: Province[]): Promise<AtlasMap> {
+export function createMap(el: HTMLElement, counties: County[], provinces: Province[], theme: Theme): Promise<AtlasMap> {
   const map = new maplibregl.Map({
     container: el,
-    style: {
-      version: 8,
-      sources: {
-        land: { type: 'geojson', data: abs('korea_peninsula.geojson') },
-        rivers: { type: 'geojson', data: abs('korea_rivers.geojson') },
-      },
-      layers: [
-        { id: 'sea', type: 'background', paint: { 'background-color': '#c5d0d2' } },
-        { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': '#efe4c6' } },
-        { id: 'coast', type: 'line', source: 'land', paint: { 'line-color': '#a38e5c', 'line-width': 1.2 } },
-        { id: 'rivers', type: 'line', source: 'rivers', paint: { 'line-color': '#7b9db4', 'line-width': 0.9, 'line-opacity': 0.8 } },
-      ],
-    },
+    style: baseStyle(theme, abs),
+    localIdeographFontFamily: FONT_STACK,
     // 첫 화면은 한반도 전체(제주~함경)가 들어오게. 위 검색줄·아래 연도/분류 칸만큼 띄운다
     bounds: [[124.4, 33.1], [130.8, 42.9]],
-    fitBoundsOptions: { padding: { top: 56, bottom: 130, left: 8, right: 8 } },
+    fitBoundsOptions: { padding: { top: 64, bottom: barH() + 16, left: 8, right: 8 } },
     minZoom: 5,
     maxZoom: 11,
     maxBounds: [[120, 31], [135, 44.5]],
@@ -53,6 +46,27 @@ export function createMap(el: HTMLElement, counties: County[], provinces: Provin
   });
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
+
+  // 지도 타일을 못 받으면(오프라인·서버 장애) 자체 해안선·강으로 그린다
+  let online = navigator.onLine;
+  let gotTile = false;
+  const net = (on: boolean) => {
+    if (on === online || !map.isStyleLoaded()) return void (online = on);
+    online = on;
+    setOnline(map, theme, on);
+  };
+  map.on('data', (e) => {
+    if ((e as { sourceId?: string; tile?: unknown }).sourceId === 'openmaptiles' && (e as { tile?: unknown }).tile) {
+      gotTile = true;
+      net(true);
+    }
+  });
+  map.on('error', (e) => {
+    const msg = String((e as unknown as { error?: { message?: string } }).error?.message ?? '');
+    if (!gotTile || msg.includes(TILE_HOST) || (e as unknown as { sourceId?: string }).sourceId === 'openmaptiles') net(false);
+  });
+  addEventListener('offline', () => net(false));
 
   const pts = (n: Map<string, number>, cap: number) => ({
     type: 'FeatureCollection' as const,
@@ -138,17 +152,19 @@ export function createMap(el: HTMLElement, counties: County[], provinces: Provin
     map.on('load', () => {
       map.addSource('areas', { type: 'geojson', data: areas });
       map.addSource('pts', { type: 'geojson', data: pts(new Map(), 1) });
-      map.addLayer({ id: 'area-fill', type: 'fill', source: 'areas', paint: { 'fill-color': '#8a5a2a', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.025, 9, 0.1] } });
-      map.addLayer({ id: 'area-line', type: 'line', source: 'areas', paint: { 'line-color': '#8a5a2a', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.12, 9, 0.4], 'line-width': 0.8, 'line-dasharray': [2, 2] } });
+      const P = PALETTE[theme];
+      applyTheme(map, theme, online);
+      map.addLayer({ id: 'area-fill', type: 'fill', source: 'areas', paint: { 'fill-color': P.area, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.03, 9, 0.07, 11, 0.04] } });
+      map.addLayer({ id: 'area-line', type: 'line', source: 'areas', paint: { 'line-color': P.area, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.12, 9, 0.4], 'line-width': 0.8, 'line-dasharray': [2, 2] } });
       map.addLayer({
         id: 'dots',
         type: 'circle',
         source: 'pts',
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, ['*', ['get', 'r'], 0.5], 7, ['*', ['get', 'r'], 0.8], 9, ['*', ['get', 'r'], 1.3], 11, ['*', ['get', 'r'], 1.8]],
-          'circle-color': ['case', ['>', ['get', 'n'], 0], '#a8432f', '#b8ad8f'],
+          'circle-color': ['case', ['>', ['get', 'n'], 0], P.dot, P.dotEmpty],
           'circle-opacity': 0.82,
-          'circle-stroke-color': '#fff8e6',
+          'circle-stroke-color': P.dotStroke,
           'circle-stroke-width': 1.2,
         },
       });
@@ -157,7 +173,7 @@ export function createMap(el: HTMLElement, counties: County[], provinces: Provin
         type: 'circle',
         source: 'pts',
         filter: ['==', ['get', 'id'], ''],
-        paint: { 'circle-radius': 12, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#2a2a2a', 'circle-stroke-width': 2 },
+        paint: { 'circle-radius': 12, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': P.sel, 'circle-stroke-width': 2 },
       });
       map.on('click', 'dots', (e) => {
         const id = e.features?.[0]?.properties?.id as string | undefined;
@@ -178,6 +194,16 @@ export function createMap(el: HTMLElement, counties: County[], provinces: Provin
         for (const [id, b] of labels) b.classList.toggle('empty', !(cn.get(id) ?? 0));
         placeLabels();
       };
+      api.setTheme = (t) => {
+        theme = t;
+        applyTheme(map, t, online);
+        const Q = PALETTE[t];
+        map.setPaintProperty('area-fill', 'fill-color', Q.area);
+        map.setPaintProperty('area-line', 'line-color', Q.area);
+        map.setPaintProperty('dots', 'circle-color', ['case', ['>', ['get', 'n'], 0], Q.dot, Q.dotEmpty]);
+        map.setPaintProperty('dots', 'circle-stroke-color', Q.dotStroke);
+        map.setPaintProperty('sel', 'circle-stroke-color', Q.sel);
+      };
       api.select = (id) => {
         selected = id;
         map.setFilter('sel', ['==', ['get', 'id'], id ?? '']);
@@ -188,7 +214,9 @@ export function createMap(el: HTMLElement, counties: County[], provinces: Provin
         map.flyTo({
           center: [lon, lat],
           zoom: Math.max(map.getZoom(), 8),
-          padding: wide ? { left: 380, top: 0, bottom: 0, right: 0 } : { bottom: innerHeight * 0.42, top: 0, left: 0, right: 0 },
+          padding: wide
+            ? { left: 404, top: 0, bottom: barH(), right: 0 }
+            : { bottom: barH() + (document.getElementById('panel')?.offsetHeight ?? innerHeight * 0.4), top: 56, left: 0, right: 0 },
           essential: true,
         });
       };
