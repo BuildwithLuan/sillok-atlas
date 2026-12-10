@@ -50,12 +50,23 @@ def main(out):
         if m["target"] in counties and m["kind"] == "county":
             aliases[m["target"]].add(ko(nm))
 
+    # 사건 요약(summarize.py). 같은 기사가 여럿이면 나중 것
+    summ = {}
+    sp = os.path.join(ROOT, "data/interim/summaries.jsonl")
+    if os.path.exists(sp):
+        for line in open(sp, encoding="utf-8"):
+            try:  # 요약기가 돌고 있으면 마지막 줄이 쓰다 만 줄일 수 있다
+                r = json.loads(line)
+            except ValueError:
+                continue
+            summ[r["id"]] = r["summary"]
+
     files = collections.defaultdict(dict)  # target -> article id -> event
     for line in open(EVENTS, encoding="utf-8"):
         e = json.loads(line)
         base = {k: e[k] for k in ("id", "date", "leap", "year", "king", "reign_year", "title", "category", "tags", "url")}
         base["solar"] = solar(e["date"], e["leap"])
-        base["summary"] = e.get("summary", "")
+        base["summary"] = summ.get(e["id"]) or e.get("summary", "")
         for p in e["places"]:
             t, conf = p["target"], p["confidence"]
             if t.startswith("c-") and t not in counties:  # 좌표 없는 고을은 도로 올린다

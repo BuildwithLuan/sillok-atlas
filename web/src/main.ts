@@ -200,7 +200,11 @@ function eventNode(e: SillokEvent, withPlace?: string): HTMLElement {
     li.appendChild(b);
   }
   li.appendChild(h('div', 'ev-t', e.title));
-  if (e.summary) li.appendChild(h('p', 'ev-s', e.summary));
+  if (e.summary) {
+    const sm = h('p', 'ev-s', e.summary);
+    sm.title = '원문을 모델이 요약(검수 전)';
+    li.appendChild(sm);
+  }
   const foot = h('div', 'ev-f');
   foot.appendChild(h('span', 'conf', `신뢰도 ${Math.round(e.confidence * 100)}`));
   const a = h('a', '', '원문') as HTMLAnchorElement;

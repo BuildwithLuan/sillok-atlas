@@ -44,7 +44,7 @@ async function run(name, ctxOpts) {
   ok(`${name} 사건 목록`, n0 > 0, `n=${n0}`);
   const nsum = await page.locator('.ev .ev-s').count();
   const emptySum = (await page.locator('.ev .ev-s').allTextContents()).filter((t) => !t.trim()).length;
-  ok(`${name} 빈 요약 미표시`, nsum < n0 && emptySum === 0, `요약 ${nsum}/${n0}`);
+  ok(`${name} 빈 요약 미표시`, nsum <= n0 && emptySum === 0, `요약 ${nsum}/${n0}`);
   ok(`${name} 양력 표시`, (await page.locator('.ev .ev-sol').first().textContent()).startsWith('양력 '));
   await page.waitForTimeout(1200);
 

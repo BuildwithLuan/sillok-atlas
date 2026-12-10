@@ -12,7 +12,7 @@ Links between *Annals of the Joseon Dynasty* entries (Taejo–Cheoljong) and Jos
 ```json
 {"id": "waa_10108029_001", "date": "1392-08-29", "leap": false, "year": 1392,
  "king": "태조", "reign_year": 1, "title": "…", "category": "외교", "tags": ["명"],
- "url": "https://sillok.history.go.kr/id/kaa_10108029_001",
+ "url": "https://sillok.history.go.kr/id/kaa_10108029_001", "summary": "…",
  "places": [{"target": "c-…|p-…", "role": "occurred|reported|mentioned",
              "confidence": 0.9, "place_text": "原文 지명"}]}
 ```
@@ -22,6 +22,7 @@ Links between *Annals of the Joseon Dynasty* entries (Taejo–Cheoljong) and Jos
   - `reported` 그 고을의 일을 보고·언급 · reported about that county
   - `mentioned` 관직명·본관·단순 언급 · title, clan seat or passing mention
 - `confidence`: 0~1. `occurred`는 두 모델이 모두 발생이라 판정하고 평균 0.8 이상일 때만 · `occurred` only when two models agree with mean ≥ 0.8
+- `summary`: 한문 원문을 언어 모델이 한국어 한두 문장으로 요약한 것(검수 전, 오류 있을 수 있음). 아주 짧은 기사·미처리는 빈 문자열 · one- or two-sentence Korean summary written by a language model from the classical Chinese text (unreviewed, may contain errors); empty for very short or not-yet-processed entries
 - `target`: `c-`로 시작하면 고을, `p-`는 도 전체 · `c-` county, `p-` whole province (ID는 `gazetteer.json`)
 
 배치 수 · Placements: occurred 52,069 · reported 44,787 · mentioned 60,972.
@@ -33,7 +34,7 @@ Links between *Annals of the Joseon Dynasty* entries (Taejo–Cheoljong) and Jos
 - `aliases`: 옛 이름 → 기준 이름 · old name → canonical name
 - `name_map`: 원문 지명 → `{target, kind, conf, how}` · source place name → target
 
-국역문은 들어 있지 않습니다. 본문은 `url`의 원문 누리집에서 보세요.
-No Korean translation text is included; follow `url` for the original entry.
+국역문은 들어 있지 않습니다(요약은 원문에서 새로 쓴 것). 본문은 `url`의 원문 누리집에서 보세요.
+No Korean translation text is included (summaries are written from the original text); follow `url` for the original entry.
 
 라이선스 · License: [CC BY-NC 4.0](LICENSE)
