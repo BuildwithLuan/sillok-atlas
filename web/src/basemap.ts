@@ -132,12 +132,19 @@ export function baseStyle(theme: Theme, basemap: (f: string) => string): StyleSp
     version: 8,
     glyphs: `${OFM}/fonts/{fontstack}/{range}.pbf`,
     sources: {
-      openmaptiles: { type: 'vector', url: `${OFM}/planet`, attribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' },
       land: { type: 'geojson', data: basemap('korea_peninsula.geojson') },
       rivers: { type: 'geojson', data: basemap('korea_rivers.geojson') },
     },
-    layers: layers(PALETTE[theme]),
+    layers: layers(PALETTE[theme]).filter(l => !('source' in l) || l.source !== 'openmaptiles'),
   } as StyleSpecification;
+}
+
+// 외부 타일 서버가 응답하지 않아도 먼저 해안선과 치소를 그린다.
+export function addTiles(map: MLMap, theme: Theme) {
+  map.addSource('openmaptiles', { type: 'vector', url: `${OFM}/planet`, attribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' });
+  for (const l of layers(PALETTE[theme])) {
+    if ('source' in l && l.source === 'openmaptiles') map.addLayer(l, 'area-fill');
+  }
 }
 
 // 색만 바꾼다(소스·사건 레이어는 그대로)

@@ -1,5 +1,7 @@
 const { chromium } = require('playwright')  // 전역 설치면 NODE_PATH로 찾는다;
-const { execSync, spawn } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
+const { readFileSync } = require('node:fs');
+const vite = 'node_modules/vite/bin/vite.js';
 const R = 'http://127.0.0.1:4173';
 const G = 'http://127.0.0.1:4174';
 const TILES = /^https:\/\/tiles\.openfreemap\.org\//; // 배경지도(OpenFreeMap)
@@ -8,10 +10,18 @@ const servers = [];
 
 async function serve(outDir, port) {
   const url = `http://127.0.0.1:${port}`;
-  if (await fetch(url).then((r) => r.ok, () => false)) return;
-  servers.push(spawn('npx', ['vite', 'preview', '--outDir', outDir, '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock'], { stdio: 'ignore' }));
+  const expected = readFileSync(outDir + '/index.html', 'utf8');
+  async function ready() {
+    const r = await fetch(url).catch(() => null);
+    if (!r) return false;
+    if (!r.ok || (await r.text()) !== expected) throw new Error('다른 빌드가 사용 중인 포트 ' + port);
+    return true;
+  }
+  if (await ready()) return;
+  // Vite를 직접 실행해야 시험 종료 시 래퍼의 자식 서버가 남지 않는다.
+  servers.push(spawn(process.execPath, [vite, 'preview', '--outDir', outDir, '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock'], { stdio: 'ignore' }));
   for (let i = 0; i < 50; i++) {
-    if (await fetch(url).then((r) => r.ok, () => false)) return;
+    if (await ready()) return;
     await new Promise((r) => setTimeout(r, 200));
   }
   throw new Error(`서버 시작 실패 ${port}`);
@@ -30,6 +40,7 @@ async function run(name, ctxOpts) {
   page.on('request', (r) => { const u = r.url(); if (!/^(http:\/\/(127\.0\.0\.1|localhost):4173|data:|blob:)/.test(u) && !(TILES.test(u) && r.method() === 'GET')) ext.push(u); });
   await page.goto(R, { waitUntil: 'load' });
   await page.waitForSelector('html[data-ready]', { state: 'attached' });
+  await page.waitForSelector('#map:is([data-state="ready"], [data-state="fallback"]) .lbl', { state: 'attached' });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `test-shots/${name}-map.png` });
   ok(`${name} 첫 화면 콘솔오류 0`, errs.length === 0, errs.join(' | '));
@@ -38,7 +49,7 @@ async function run(name, ctxOpts) {
   await page.fill('#q', '회덕');
   await page.waitForSelector('#sug button');
   await page.click('#sug button');
-  await page.waitForSelector('#panel:not([hidden]) .ph h2');
+  await page.waitForSelector('#panel:not([hidden]) .ev');
   ok(`${name} 검색→패널`, (await page.textContent('.ph h2')) === '회덕현');
   const n0 = await page.locator('.ev').count();
   ok(`${name} 사건 목록`, n0 > 0, `n=${n0}`);
@@ -48,19 +59,18 @@ async function run(name, ctxOpts) {
   ok(`${name} 양력 표시`, (await page.locator('.ev .ev-sol').first().textContent()).startsWith('양력 '));
   await page.waitForTimeout(1200);
 
-  const cats = page.locator('.chip');
-  for (let i = 1; i < 10; i++) await cats.nth(i).click();
+  await page.click('.chip:has-text("재해")');
   await page.waitForTimeout(300);
   const n1 = await page.locator('.ev').count();
   const only = await page.locator('.ev .cat').allTextContents();
-  ok(`${name} 분류 필터`, only.every((t) => t === '재해') && n1 <= n0, `${n0}->${n1}`);
-  for (let i = 1; i < 10; i++) await cats.nth(i).click();
+  ok(`${name} 분류 필터`, only.length > 0 && only.every((t) => t === '재해') && n1 <= n0, `${n0}->${n1}`);
+  await page.click('#all-cats');
 
   await page.$eval('#y1', (e) => { e.value = '1500'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.$eval('#y2', (e) => { e.value = '1600'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.waitForTimeout(300);
   const yrs = await page.locator('.ev .ev-d').allTextContents();
-  ok(`${name} 연도 슬라이더`, yrs.every((d) => +d.slice(0, 4) >= 1500 && +d.slice(0, 4) <= 1600), `n=${yrs.length}, label=${await page.textContent('#yl')}`);
+  ok(`${name} 연도 슬라이더`, yrs.length > 0 && yrs.every(d => /^음력 1(5[0-9]{2}|600)-/.test(d)), `n=${yrs.length}, label=${await page.textContent('#yl')}`);
 
   await page.click('#play');
   await page.waitForTimeout(1200);
@@ -76,6 +86,7 @@ async function run(name, ctxOpts) {
 
   await page.click('#btn-today');
   await page.waitForFunction(() => document.querySelector('.ph h2')?.textContent.startsWith('오늘'));
+  await page.waitForSelector('.ev');
   const th = await page.textContent('.ph');
   ok(`${name} 오늘의 실록`, /오늘 \d\d-\d\d/.test(th) && th.includes('양력'), th);
   await page.screenshot({ path: `test-shots/${name}-today.png` });
@@ -99,7 +110,7 @@ async function run(name, ctxOpts) {
     ok(`${name} 정적 사건 페이지`, (await p2.locator('a[href^="https://sillok"]').count()) === 1);
   }
   await p2.goto(`${R}/?c=c-hoedeok`);
-  await p2.waitForSelector('.ph h2');
+  await p2.waitForSelector('.ev');
   ok(`${name} 정적→앱 딥링크`, (await p2.textContent('.ph h2')) === '회덕현');
 
   ok(`${name} 외부 요청은 지도 타일(GET)만`, ext.length === 0, ext.join(' '));
@@ -116,12 +127,16 @@ async function offline() {
   await page.fill('#q', '회덕');
   await page.click('#sug button');
   await page.waitForSelector('.ev');
+  const version = await page.evaluate(async () => (await (await fetch('data/counties.json')).json()).version);
+  const names = await page.evaluate(() => caches.keys());
+  ok('사건 캐시 버전', names.includes('sillok-data-v2-' + version));
   await ctx.setOffline(true);
   await page.reload({ waitUntil: 'load' }).catch(() => {});
   await page.waitForSelector('html[data-ready]', { state: 'attached', timeout: 10000 });
+  await page.waitForSelector('#map[data-state="fallback"] .lbl', { state: 'attached', timeout: 10000 });
   ok('오프라인 앱 셸', (await page.locator('.lbl').count()) > 0);
   await page.goto(`${R}/?c=c-hoedeok`, { waitUntil: 'load' });
-  await page.waitForSelector('.ph h2', { timeout: 10000 });
+  await page.waitForSelector('.ev', { timeout: 10000 });
   ok('오프라인 본 고을', (await page.textContent('.ph h2')) === '회덕현' && (await page.locator('.ev').count()) > 0);
   await b.close();
 }
@@ -157,7 +172,7 @@ async function geo() {
 }
 
 (async () => {
-  execSync('npx vite build --outDir dist-geo --emptyOutDir', { env: { ...process.env, VITE_GEO: '1' }, stdio: 'ignore' });
+  execFileSync(process.execPath, [vite, 'build', '--outDir', 'dist-geo', '--no-emptyOutDir'], { env: { ...process.env, VITE_GEO: '1' }, stdio: 'ignore' });
   await serve('dist', 4173);
   await serve('dist-geo', 4174);
   await offline();

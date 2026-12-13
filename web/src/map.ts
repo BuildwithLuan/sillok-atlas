@@ -2,7 +2,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import type { County, Province } from './types';
-import { applyTheme, baseStyle, FONT_STACK, PALETTE, setOnline, TILE_HOST, type Theme } from './basemap';
+import { addTiles, applyTheme, baseStyle, FONT_STACK, PALETTE, setOnline, TILE_HOST, type Theme } from './basemap';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -29,17 +29,18 @@ export interface AtlasMap {
   onProvince: (id: string) => void;
 }
 
-export function createMap(el: HTMLElement, counties: County[], provinces: Province[], theme: Theme): Promise<AtlasMap> {
+export function createMap(el: HTMLElement, counties: County[], provinces: Province[], theme: Theme,
+  signal: AbortSignal, onBackground: (online: boolean) => void): Promise<AtlasMap> {
   const map = new maplibregl.Map({
     container: el,
     style: baseStyle(theme, abs),
     localIdeographFontFamily: FONT_STACK,
     // 첫 화면은 한반도 전체(제주~함경)가 들어오게. 위 검색줄·아래 연도/분류 칸만큼 띄운다
     bounds: [[124.4, 33.1], [130.8, 42.9]],
-    fitBoundsOptions: { padding: { top: 64, bottom: barH() + 16, left: 8, right: 8 } },
-    minZoom: 5,
+    fitBoundsOptions: { padding: { top: 86, bottom: barH() + 64, left: 8, right: 8 } },
+    minZoom: 4,
     maxZoom: 11,
-    maxBounds: [[120, 31], [135, 44.5]],
+    maxBounds: [[106, 22], [150, 51]],
     attributionControl: false,
     dragRotate: false,
     pitchWithRotate: false,
@@ -49,12 +50,13 @@ export function createMap(el: HTMLElement, counties: County[], provinces: Provin
   map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
 
   // 지도 타일을 못 받으면(오프라인·서버 장애) 자체 해안선·강으로 그린다
-  let online = navigator.onLine;
+  let online = false;
   let gotTile = false;
   const net = (on: boolean) => {
-    if (on === online || !map.isStyleLoaded()) return void (online = on);
+    if (on === online || signal.aborted) return;
     online = on;
     setOnline(map, theme, on);
+    onBackground(on);
   };
   map.on('data', (e) => {
     if ((e as { sourceId?: string; tile?: unknown }).sourceId === 'openmaptiles' && (e as { tile?: unknown }).tile) {
@@ -66,7 +68,7 @@ export function createMap(el: HTMLElement, counties: County[], provinces: Provin
     const msg = String((e as unknown as { error?: { message?: string } }).error?.message ?? '');
     if (!gotTile || msg.includes(TILE_HOST) || (e as unknown as { sourceId?: string }).sourceId === 'openmaptiles') net(false);
   });
-  addEventListener('offline', () => net(false));
+  addEventListener('offline', () => net(false), { signal });
 
   const pts = (n: Map<string, number>, cap: number) => ({
     type: 'FeatureCollection' as const,
@@ -96,6 +98,7 @@ export function createMap(el: HTMLElement, counties: County[], provinces: Provin
     b.className = 'lbl';
     b.type = 'button';
     b.textContent = c.short;
+    b.setAttribute('aria-label', c.province + ' ' + c.name);
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       api.onSelect(c.id);
@@ -106,6 +109,7 @@ export function createMap(el: HTMLElement, counties: County[], provinces: Provin
   for (const p of provinces) {
     const b = document.createElement('button');
     b.className = 'badge';
+    b.hidden = true;
     b.type = 'button';
     b.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -135,6 +139,7 @@ export function createMap(el: HTMLElement, counties: County[], provinces: Provin
       const off = p.x < -40 || p.y < -20 || p.x > w + 40 || p.y > hgt + 20;
       const hit = !off && boxes.some((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]);
       b.classList.toggle('hide', hit && c.id !== selected);
+      b.tabIndex = off ? -1 : 0;
       if (!hit && !off) boxes.push(box);
     }
   };
@@ -144,12 +149,23 @@ export function createMap(el: HTMLElement, counties: County[], provinces: Provin
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
-      placeLabels();
+      if (!signal.aborted) placeLabels();
     });
   });
 
-  return new Promise((resolve) => {
-    map.on('load', () => {
+  return new Promise((resolve, reject) => {
+    signal.addEventListener('abort', () => {
+      map.remove();
+      reject(new Error('지도 준비 중단'));
+    }, { once: true });
+    map.once('load', () => {
+      try {
+        setup();
+      } catch (error) {
+        reject(error);
+      }
+    });
+    function setup() {
       map.addSource('areas', { type: 'geojson', data: areas });
       map.addSource('pts', { type: 'geojson', data: pts(new Map(), 1) });
       const P = PALETTE[theme];
@@ -217,10 +233,13 @@ export function createMap(el: HTMLElement, counties: County[], provinces: Provin
           padding: wide
             ? { left: 404, top: 0, bottom: barH(), right: 0 }
             : { bottom: barH() + (document.getElementById('panel')?.offsetHeight ?? innerHeight * 0.4), top: 56, left: 0, right: 0 },
-          essential: true,
+          essential: false,
         });
       };
+      placeLabels();
+      onBackground(false);
+      addTiles(map, theme);
       resolve(api);
-    });
+    }
   });
 }

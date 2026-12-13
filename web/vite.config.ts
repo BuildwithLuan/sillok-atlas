@@ -1,7 +1,18 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const base = (process.env.BASE_PATH || '/').replace(/\/?$/, '/'); // GitHub Pages면 /sillok-atlas/
+
+// 자료가 없는 로컬 빌드에서도 앱 셸은 열 수 있게 둔다.
+const index = 'public/data/counties.json';
+let version = 'empty';
+if (existsSync(index)) {
+  try { version = JSON.parse(readFileSync(index, 'utf8')).version ?? 'unknown'; }
+  catch { version = 'invalid'; }
+}
+const dataFiles = ['counties', 'counts', 'stats', 'search-index']
+  .map(name => 'data/' + name + '.json').filter(file => existsSync('public/' + file));
 
 export default defineConfig({
   base,
@@ -27,14 +38,17 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png}', 'basemap/*.geojson', 'data/counties.json', 'data/counts.json', 'data/stats.json', 'data/search-index.json'],
+        globPatterns: ['**/*.{js,css,html,svg,png}', 'basemap/*.geojson', ...dataFiles],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallbackDenylist: [/\/goeul\//, /\/event\//],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => /\/data\/(county|province|today)\//.test(url.pathname),
-            handler: 'CacheFirst',
-            options: { cacheName: 'sillok-data', expiration: { maxEntries: 800 } },
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'sillok-data-v2-' + version, networkTimeoutSeconds: 4,
+              cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 800 },
+            },
           },
           // 글꼴(Pretendard 조각)은 처음 쓸 때 저장
           {

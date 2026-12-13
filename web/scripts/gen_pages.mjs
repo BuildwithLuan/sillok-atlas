@@ -1,3 +1,4 @@
+import { compareRecords, evidence, lunarDate, relationNote, roles, sourceLink, summaryLabel } from '../src/records.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +16,7 @@ const json = (o) => JSON.stringify(o).replace(/</g, '\\u003c');
 
 writeFileSync(
   join(dist, 'page.css'),
-  `:root{color-scheme:light dark;--bg:#fff;--ink:#1d1d1f;--mute:#6e6e73;--line:rgba(60,60,67,.13);--ac:#c2452d}@media(prefers-color-scheme:dark){:root{--bg:#1c1c1e;--ink:#f2f2f7;--mute:#a1a1a6;--line:rgba(255,255,255,.12);--ac:#ef6a4f}}body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard','Noto Sans KR','Malgun Gothic',sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}main{max-width:720px;margin:0 auto;padding:24px 18px}a{color:var(--ac);text-decoration:none}h1{margin:0 0 4px;letter-spacing:-.01em}.sub{color:var(--mute);font-size:14px}ol{padding:0;list-style:none}li{padding:12px 0;border-top:1px solid var(--line)}.m{font-size:12px;color:var(--mute)}.go{display:inline-block;margin:12px 0;padding:8px 18px;border-radius:18px;background:var(--ac);color:#fff;font-weight:600}`,
+  `:root{color-scheme:light dark;--bg:#fff;--ink:#1d1d1f;--mute:#595960;--line:rgba(60,60,67,.13);--ac:#c2452d}@media(prefers-color-scheme:dark){:root{--bg:#1c1c1e;--ink:#f2f2f7;--mute:#a1a1a6;--line:rgba(255,255,255,.12);--ac:#ef6a4f}}body{margin:0;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard','Noto Sans KR','Malgun Gothic',sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}main{max-width:720px;margin:0 auto;padding:24px 18px}a{color:var(--ac);text-underline-offset:3px}h1{font-size:clamp(22px,4.5vw,32px);line-height:1.4;overflow-wrap:anywhere;margin:0 0 4px;letter-spacing:-.01em}.sub{color:var(--mute);font-size:14px}ol,ul{padding:0;list-style:none}li{padding:12px 0;border-top:1px solid var(--line)}.m{font-size:14px;color:var(--mute)}.go{display:inline-block;margin:12px 0;padding:8px 18px;border-radius:18px;background:var(--ac);color:var(--bg);text-decoration:none;font-weight:600}`,
 );
 
 function page({ title, desc, path, body, ld }) {
@@ -37,28 +38,33 @@ const write = (rel, html) => {
   writeFileSync(join(dir, 'index.html'), html);
 };
 
-const when = (e) => `${esc(e.date)}${e.leap ? ' 閏' : ''}${e.solar ? ` · 양력 ${esc(e.solar)}` : ''} · ${esc(e.king)} ${e.reign_year}년 · ${esc(e.category)}${e.confidence < 0.6 ? ' · 추정' : ''}`;
-const summary = (e) => (e.summary ? `<p>${esc(e.summary)}</p>` : '');
-const evItem = (e) =>
-  `<li><div class="m">${when(e)}</div><div><b><a href="${B}event/${esc(e.id)}/">${esc(e.title)}</a></b></div>${summary(e)}</li>`;
+const when = (e) => `${esc(lunarDate(e))}${e.solar ? ` · 양력 ${esc(e.solar)}` : ''} · ${esc(e.king)} ${esc(e.reign_year)}년 · ${esc(e.category)}`;
+const summary = (e) => e.summary?.trim() ? `<p><span class="m">${summaryLabel}</span><br>${esc(e.summary)}</p>` : '';
+const relation = (e, place) => {
+  const term = evidence(e, place);
+  return `${roles[e.role]} · 지역 판정 신뢰도 ${Math.round(e.confidence * 100)}%${e.confidence < 0.6 ? ' · 위치 추정' : ''}${term ? ` · 지명 색인 ‘${esc(term)}’` : ''}`;
+};
+const evItem = (e, c) =>
+  `<li><div class="m">${when(e)}</div><div><b><a href="${B}event/${encodeURIComponent(e.id)}/">${esc(e.title)}</a></b></div><div class="m">${relation(e, c)}</div>${summary(e)}</li>`;
 
-const { counties } = read('counties.json');
-const urls = [`${ORIGIN}/`];
+const { counties, provinces } = read('counties.json');
+const urls = [ORIGIN + '/'];
 const articles = new Map();
 const t0 = Date.now();
 
 for (const c of counties) {
   const occurred = read(`county/${c.id}.json`).events.filter((e) => e.role === 'occurred');
   for (const e of occurred) {
-    const a = articles.get(e.id);
-    if (a) {
-      a.cs.push(c);
-      if (e.confidence > a.e.confidence) a.e = e;
-    } else articles.set(e.id, { e, cs: [c] });
+    if (!articles.has(e.id)) articles.set(e.id, { e, links: [] });
+    articles.get(e.id).links.push({ place: c, record: e });
   }
-  const shown = occurred.length > COUNTY_LIST_MAX ? [...occurred].sort((a, b) => b.confidence - a.confidence).slice(0, COUNTY_LIST_MAX).sort((a, b) => a.year - b.year || a.date.localeCompare(b.date)) : occurred;
+  const shown = (occurred.length > COUNTY_LIST_MAX
+    ? occurred.sort((a, b) => b.confidence - a.confidence).slice(0, COUNTY_LIST_MAX)
+    : occurred).sort(compareRecords);
   const path = `/goeul/${c.id}/`;
-  const desc = `${c.name}(${c.hanja}, ${c.modern})에서 조선왕조실록에 기록된 사건 ${occurred.length}건`;
+  const desc = `${c.name}(${c.hanja}, ${c.modern}) 발생으로 분류한 조선왕조실록 기사 ${occurred.length}건`;
+  const province = provinces.find(p => p.name === c.province);
+  const region = province ? `<a href="${B}?p=${esc(province.id)}">${esc(c.province)} 기록</a>` : esc(c.province);
   write(
     `goeul/${c.id}`,
     page({
@@ -66,19 +72,38 @@ for (const c of counties) {
       desc,
       path,
       ld: { '@context': 'https://schema.org', '@type': 'Place', name: c.name, alternateName: c.hanja, description: desc, geo: { '@type': 'GeoCoordinates', latitude: c.lat, longitude: c.lon } },
-      body: `<h1>${esc(c.name)} <small>${esc(c.hanja)}</small></h1><div class="sub">${esc(c.province)} · ${esc(c.modern)}</div>
-<a class="go" href="${B}?c=${esc(c.id)}">지도</a>${occurred.length > shown.length ? `<div class="m">${occurred.length}건 중 ${shown.length}건</div>` : ''}<ol>${shown.map(evItem).join('') || '<li>없음</li>'}</ol>`,
+      body: `<h1>${esc(c.name)} <small>${esc(c.hanja)}</small></h1><div class="sub">${region} · ${esc(c.modern)}</div>
+<a class="go" href="${B}?c=${esc(c.id)}">고을 지도</a><div class="m">지도 점은 치소(관아), 원은 추정 범위입니다.</div>
+<div class="m">발생 ${occurred.length}건${occurred.length > shown.length ? ` 중 신뢰도 상위 ${shown.length}건` : ''} · 오래된 순</div><ol>${shown.map(e => evItem(e, c)).join('') || '<li>발생으로 분류한 기록이 없습니다.</li>'}</ol>`,
     }),
   );
   urls.push(`${ORIGIN}${path}`);
 }
 
-for (const { e, cs } of articles.values()) {
-  const path = `/event/${e.id}/`;
-  const desc = e.summary || `${e.king} ${e.reign_year}년 ${e.date} · ${e.category}`;
-  const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: e.title, about: cs.map((c) => ({ '@type': 'Place', name: c.name })), url: `${ORIGIN}${path}` };
-  if (e.summary) ld.description = e.summary;
-  if (e.solar) ld.datePublished = e.solar;
+// 정적 페이지 대상은 그대로 두고 같은 기사 안의 지역별 관계만 보충한다.
+for (const place of [...counties, ...provinces]) {
+  const county = place.id.startsWith('c-');
+  for (const record of read(`${county ? 'county' : 'province'}/${place.id}.json`).events) {
+    if (county && record.role === 'occurred') continue;
+    articles.get(record.id)?.links.push({ place, record });
+  }
+}
+
+for (const { e, links } of articles.values()) {
+  const path = `/event/${encodeURIComponent(e.id)}/`;
+  const desc = e.summary?.trim() ? summaryLabel + ' · ' + e.summary : `${e.king} ${e.reign_year}년 ${lunarDate(e)} · ${e.category}`;
+  const ld = { '@context': 'https://schema.org', '@type': 'Article', headline: e.title,
+    about: links.map(({ place }) => ({ '@type': 'Place', name: place.name })), url: ORIGIN + path, description: desc };
+  const rows = links.map(({ place, record }) => {
+    const county = place.id.startsWith('c-');
+    const key = county ? 'c' : 'p';
+    const href = county && record.role === 'occurred'
+      ? `${B}goeul/${esc(place.id)}/`
+      : `${B}?${key}=${esc(place.id)}${record.role === 'occurred' ? '' : '&amp;rel=1'}`;
+    return `<li><a href="${href}">${esc(place.name)}</a> · ${relation(record, place)}</li>`;
+  });
+  const url = sourceLink(e.url);
+  const source = url ? `<a href="${esc(url)}" rel="noopener noreferrer">국사편찬위원회 조선왕조실록 원문</a>` : '조선왕조실록';
   write(
     `event/${e.id}`,
     page({
@@ -86,8 +111,9 @@ for (const { e, cs } of articles.values()) {
       desc,
       path,
       ld,
-      body: `<h1>${esc(e.title)}</h1><div class="sub">${when(e)} · ${cs.map((c) => `<a href="${B}goeul/${esc(c.id)}/">${esc(c.name)}</a>`).join(', ')}</div>
-${summary(e)}<p><a href="${esc(e.url)}" rel="noopener noreferrer">원문</a> · <a href="${B}?c=${esc(cs[0].id)}">지도</a></p>`,
+      body: `<h1>${esc(e.title)}</h1><div class="sub">${when(e)}</div>
+${summary(e)}<p>${source}</p><h2>기사와 지역</h2><div class="m">${relationNote}</div>
+<ul>${rows.join('')}</ul><a class="go" href="${B}?c=${esc(links[0].place.id)}">${esc(links[0].place.name)} 지도</a>`,
     }),
   );
   urls.push(`${ORIGIN}${path}`);
