@@ -7,29 +7,45 @@
 <meta name="description" content="고을을 고르면 조선왕조실록에 기록된 사건을 연도 순으로 보여 주는 지도">
 <link rel="icon" href="/sillok-atlas/icons/icon.svg" type="image/svg+xml">
 <title>실록지도</title>
-  <script type="module" crossorigin src="/sillok-atlas/assets/index-CVsyfDvj.js"></script>
-  <link rel="stylesheet" crossorigin href="/sillok-atlas/assets/index-_F2PZ6cc.css">
+  <script type="module" crossorigin src="/sillok-atlas/assets/index-c5VEZbsR.js"></script>
+  <link rel="stylesheet" crossorigin href="/sillok-atlas/assets/index-CYkp-rPk.css">
 <link rel="manifest" href="/sillok-atlas/manifest.webmanifest"></head>
 <body>
 <div id="app">
-  <div id="map"></div>
   <header id="top">
     <div id="searchbox">
       <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.6 3.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      <input id="q" type="search" placeholder="고을 검색" aria-label="고을 검색" autocomplete="off" enterkeyhint="search">
+      <input id="q" type="search" placeholder="고을·도·옛 지명" aria-label="고을, 도, 옛 지명 검색" aria-controls="sug" aria-expanded="false" autocomplete="off" enterkeyhint="search">
       <ul id="sug" hidden></ul>
+      <span class="sr" id="search-status" role="status"></span>
     </div>
+    <button id="btn-list" class="pill glass" type="button" aria-controls="panel">목록</button>
     <button id="btn-today" class="pill glass" type="button" title="오늘 날짜의 실록">오늘</button>
-    <button id="btn-rel" class="pill glass" type="button" aria-pressed="false" title="보고·언급 기사까지 표시">관련</button>
   </header>
+  <div id="notices">
+    <div class="glass" id="map-notice">
+      <span id="map-status" role="status">지도를 준비하고 있어요.</span>
+      <button hidden id="retry-map" type="button">지도 재시도</button>
+    </div>
+    <div class="glass" id="data-notice" hidden>
+      <span id="data-status" role="status"></span>
+      <button id="retry-data" type="button">자료 재시도</button>
+    </div>
+  </div>
   <button id="btn-style" class="glass" type="button" aria-pressed="false" aria-label="옛 지도" title="옛 지도">
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 2.5 6.4 10 10.3l7.5-3.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m2.5 10 7.5 3.9 7.5-3.9M2.5 13.6l7.5 3.9 7.5-3.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
   </button>
-  <section id="panel" hidden>
-    <button id="grip" type="button" aria-label="펼치기"></button>
-    <button id="close" type="button" aria-label="닫기">닫기</button>
-    <div id="panel-body"></div>
+  <section id="guide" aria-labelledby="guide-title" hidden>
+    <h1 id="guide-title">실록지도</h1>
+    <p id="guide-text"></p>
+    <div id="guide-actions"></div>
   </section>
+  <section id="panel" hidden aria-label="지역과 기록" tabindex="-1">
+    <button id="grip" type="button" aria-label="펼치기" aria-controls="panel-body"></button>
+    <button id="close" type="button" aria-label="닫기">닫기</button>
+    <div id="panel-body" tabindex="0"></div>
+  </section>
+  <span class="sr" id="result-status" role="status"></span>
   <footer id="bar" class="glass">
     <div id="era"></div>
     <div id="years">
@@ -39,9 +55,17 @@
         <input id="y2" type="range" aria-label="끝 연도">
       </div>
       <output id="yl"></output>
+      <span id="kn"></span>
+      <button id="reset" type="button" aria-label="검색 조건 초기화">초기화</button>
     </div>
-    <div id="cats"></div>
+    <div id="filters">
+      <button id="btn-rel" type="button" aria-pressed="false" title="보고·언급 기사까지 표시">보고·언급 포함</button>
+      <div id="cats" role="group" aria-label="분류 한 가지 선택">
+        <button id="all-cats" type="button" aria-pressed="true">전체</button>
+      </div>
+    </div>
   </footer>
+  <div id="map" data-state="waiting" aria-label="고을 지도" role="region"></div>
 </div>
 </body>
 </html>
